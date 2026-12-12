@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
-
 import { ProjectsGrid } from '@/components/projects/ProjectsGrid';
 import { CreateProjectModal } from '@/components/projects/CreateProjectModal';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';

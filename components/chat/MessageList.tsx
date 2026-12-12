@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MessageItem } from "./MessageItem";
-import { FileText, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, Loader2 } from "lucide-react";
 
 interface Message {
   id: string;
@@ -33,14 +33,32 @@ export function MessageList({
   onFeedback,
 }: MessageListProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const latestMessageRef = useRef<HTMLDivElement>(null);
+  const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  const toggleSources = (messageId: string) => {
+    setExpandedSources((prev) => ({
+      ...prev,
+      [messageId]: !prev[messageId],
+    }));
   };
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, streamingMessage]);
+    if (isLoading || isStreaming) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+
+    const lastMessage = messages[messages.length - 1];
+    if (lastMessage?.role === "assistant") {
+      latestMessageRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    } else {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, streamingMessage, isLoading, isStreaming]);
 
   return (
     <div className="flex-1 overflow-y-auto bg-[#1a1a1a]">
@@ -62,62 +80,84 @@ export function MessageList({
       ) : (
         <div className="max-w-4xl mx-auto px-6 py-8">
           <div className="space-y-8">
-            {messages.map((message) => (
-              <div key={message.id} className="group">
+            {messages.map((message, index) => {
+              const isLastMessage = index === messages.length - 1;
+              const isSourcesExpanded = !!expandedSources[message.id];
+
+              return (
+              <div
+                key={message.id}
+                ref={isLastMessage ? latestMessageRef : null}
+                className="group scroll-mt-4"
+              >
                 <MessageItem message={message} onFeedback={onFeedback} />
 
-                {/* Citations UI */}
+                {/* Citations UI (collapsible so answer stays prominent) */}
                 {message.role === "assistant" &&
                   message.citations &&
                   message.citations.length > 0 && (
-                    <div className="mt-6 ml-0">
-                      <div className="bg-[#202020] border border-gray-800 rounded-lg p-4">
-                        <div className="flex items-center gap-3 mb-4">
-                          <div className="w-5 h-5 bg-[#252525] border border-gray-700 rounded-md flex items-center justify-center">
-                            <FileText size={12} className="text-gray-400" />
+                    <div className="mt-4 ml-10">
+                      <div className="bg-[#202020] border border-gray-800 rounded-lg overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => toggleSources(message.id)}
+                          className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[#252525] transition-colors"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-5 h-5 bg-[#252525] border border-gray-700 rounded-md flex items-center justify-center">
+                              <FileText size={12} className="text-gray-400" />
+                            </div>
+                            <span className="text-xs font-medium text-gray-300">
+                              Sources ({message.citations.length})
+                            </span>
                           </div>
-                          <span className="text-sm font-medium text-gray-300">
-                            Sources ({message.citations.length})
-                          </span>
-                        </div>
+                          {isSourcesExpanded ? (
+                            <ChevronDown size={14} className="text-gray-400" />
+                          ) : (
+                            <ChevronRight size={14} className="text-gray-400" />
+                          )}
+                        </button>
 
-                        <div className="grid gap-2">
-                          {message.citations.map((citation, citationIndex) => (
-                            <div
-                              key={citationIndex}
-                              className="flex items-center gap-3 bg-[#252525] hover:bg-[#2a2a2a] rounded-lg px-3 py-2 border border-gray-700 hover:border-gray-600 transition-colors"
-                            >
-                              {/* Document Icon */}
-                              <div className="flex-shrink-0 w-7 h-7 bg-[#2a2a2a] border border-gray-600 rounded-md flex items-center justify-center">
-                                <FileText size={12} className="text-gray-400" />
-                              </div>
+                        {isSourcesExpanded && (
+                          <div className="grid gap-2 px-4 pb-4 pt-1 border-t border-gray-800">
+                            {message.citations.map((citation, citationIndex) => (
+                              <div
+                                key={citationIndex}
+                                className="flex items-center gap-3 bg-[#252525] hover:bg-[#2a2a2a] rounded-lg px-3 py-2 border border-gray-700 hover:border-gray-600 transition-colors"
+                              >
+                                {/* Document Icon */}
+                                <div className="flex-shrink-0 w-7 h-7 bg-[#2a2a2a] border border-gray-600 rounded-md flex items-center justify-center">
+                                  <FileText size={12} className="text-gray-400" />
+                                </div>
 
-                              {/* Citation Info */}
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium text-gray-200 truncate">
-                                  {citation.filename}
-                                </p>
-                                <p className="text-xs text-gray-400 mt-0.5">
-                                  Page {citation.page}
-                                </p>
-                              </div>
+                                {/* Citation Info */}
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm font-medium text-gray-200 truncate">
+                                    {citation.filename}
+                                  </p>
+                                  <p className="text-xs text-gray-400 mt-0.5">
+                                    Page {citation.page}
+                                  </p>
+                                </div>
 
-                              {/* Page Number Badge */}
-                              <div className="flex-shrink-0">
-                                <div className="w-6 h-6 bg-[#2a2a2a] border border-gray-600 rounded-md flex items-center justify-center">
-                                  <span className="text-xs font-medium text-gray-400">
-                                    {citation.page}
-                                  </span>
+                                {/* Page Number Badge */}
+                                <div className="flex-shrink-0">
+                                  <div className="w-6 h-6 bg-[#2a2a2a] border border-gray-600 rounded-md flex items-center justify-center">
+                                    <span className="text-xs font-medium text-gray-400">
+                                      {citation.page}
+                                    </span>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          ))}
-                        </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
               </div>
-            ))}
+              );
+            })}
 
             {/* Streaming Message */}
             {isStreaming && streamingMessage && (

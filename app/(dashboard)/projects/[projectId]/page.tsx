@@ -1,6 +1,7 @@
 'use client';
 
 import React, { use, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { ConversationsList } from '@/components/projects/ConversationsList';
 import { KnowledgeBaseSidebar } from '@/components/projects/KnowledgeBaseSidebar';
 import { FileDetailsModal } from '@/components/projects/FileDetailsModal';
@@ -27,6 +28,7 @@ interface ProjectData {
 function ProjectPage({ params }: ProjectPageProps) {
   const { projectId } = use(params);
   const { getToken, userId } = useAuth();
+  const router = useRouter();
 
   // Data state
   const [data, setData] = useState<ProjectData>({
@@ -86,6 +88,57 @@ function ProjectPage({ params }: ProjectPageProps) {
     loadAllData();
   }, [userId, projectId]);
 
+  const hasProcessingDocuments = data.documents.some(
+    (doc) =>
+      doc.processing_status &&
+      !['completed', 'failed'].includes(doc.processing_status),
+  );
+
+  useEffect(() => {
+    if (!userId || !hasProcessingDocuments) {
+      return;
+    }
+
+    const pollInterval = setInterval(async () => {
+      try {
+        let token = await getToken();
+        if (!token) {
+          return;
+        }
+
+        let documentsRes;
+        try {
+          documentsRes = await apiClient.get(
+            `/api/projects/${projectId}/files`,
+            token,
+          );
+        } catch (err) {
+          if (err instanceof Error && err.message.includes('401')) {
+            token = await getToken({ skipCache: true });
+            if (!token) {
+              return;
+            }
+            documentsRes = await apiClient.get(
+              `/api/projects/${projectId}/files`,
+              token,
+            );
+          } else {
+            throw err;
+          }
+        }
+
+        setData((prev) => ({
+          ...prev,
+          documents: documentsRes.data,
+        }));
+      } catch (err) {
+        console.warn('Polling warning:', err);
+      }
+    }, 2000);
+
+    return () => clearInterval(pollInterval);
+  }, [hasProcessingDocuments, projectId, userId, getToken]);
+
   // Chat-related methods
   const handleCreateNewChat = async () => {
     if (!userId) return;
@@ -143,7 +196,7 @@ function ProjectPage({ params }: ProjectPageProps) {
   };
 
   const handleChatClick = (chatId: string) => {
-    console.log('Navigate to chat:', chatId);
+    router.push(`/projects/${projectId}/chats/${chatId}`);
   };
 
   // Document-related methods
@@ -190,7 +243,7 @@ function ProjectPage({ params }: ProjectPageProps) {
 
     await Promise.allSettled(uploadPromises);
 
-    // Update local state with successfully uploaded docuemnts
+    // Update local state with successfully uploaded documents
 
     if (uploadedDocuments.length > 0) {
       setData((prev) => ({

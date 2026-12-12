@@ -1,4 +1,77 @@
+import { ReactNode } from "react";
 import { ThumbsUp, ThumbsDown, User, Bot } from "lucide-react";
+
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="bg-[#2a2a2a] text-gray-100 px-1.5 py-0.5 rounded text-xs font-mono"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return part;
+  });
+}
+
+function FormattedAnswer({ content }: { content: string }) {
+  const lines = content.split("\n");
+  return (
+    <div className="space-y-2 text-sm leading-relaxed text-gray-200">
+      {lines.map((rawLine, index) => {
+        const line = rawLine.trim();
+        if (!line) {
+          return <div key={index} className="h-1" />;
+        }
+        if (line === "---" || line === "***") {
+          return <hr key={index} className="border-gray-800 my-2" />;
+        }
+        if (line.startsWith("### ")) {
+          return (
+            <h3 key={index} className="text-base font-semibold text-white pt-1">
+              {renderInlineMarkdown(line.slice(4))}
+            </h3>
+          );
+        }
+        if (line.startsWith("## ")) {
+          return (
+            <h2 key={index} className="text-lg font-semibold text-white pt-1">
+              {renderInlineMarkdown(line.slice(3))}
+            </h2>
+          );
+        }
+        if (line.startsWith("# ")) {
+          return (
+            <h1 key={index} className="text-xl font-semibold text-white pt-1">
+              {renderInlineMarkdown(line.slice(2))}
+            </h1>
+          );
+        }
+        if (line.startsWith("* ") || line.startsWith("- ")) {
+          const indent = rawLine.search(/\S/) >= 2 ? "pl-6" : "pl-2";
+          return (
+            <div key={index} className={`flex items-start gap-2 ${indent}`}>
+              <span className="text-gray-400 mt-1">•</span>
+              <span className="flex-1">{renderInlineMarkdown(line.slice(2))}</span>
+            </div>
+          );
+        }
+        return <p key={index}>{renderInlineMarkdown(rawLine)}</p>;
+      })}
+    </div>
+  );
+}
 
 interface Message {
   id: string;
@@ -45,9 +118,13 @@ export function MessageItem({ message, onFeedback }: MessageItemProps) {
                 : "bg-[#202020] text-gray-200 border-gray-800 hover:border-gray-700"
             }`}
           >
-            <p className="whitespace-pre-wrap leading-relaxed text-sm">
-              {message.content}
-            </p>
+            {isUser ? (
+              <p className="whitespace-pre-wrap leading-relaxed text-sm">
+                {message.content}
+              </p>
+            ) : (
+              <FormattedAnswer content={message.content} />
+            )}
           </div>
 
           {/* User Avatar - Only show for user */}

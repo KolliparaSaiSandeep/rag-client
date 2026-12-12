@@ -2,11 +2,16 @@
 
 import { UserButton } from "@clerk/nextjs";
 import { Plus, Briefcase, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 
 export function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const router = useRouter();
   const pathname = usePathname();
@@ -84,7 +89,7 @@ export function Sidebar() {
             isCollapsed ? "justify-center" : "gap-3"
           }`}
         >
-          <UserButton />
+          {mounted && <UserButton />}
           {!isCollapsed && (
             <span className="text-sm text-gray-400">Profile</span>
           )}

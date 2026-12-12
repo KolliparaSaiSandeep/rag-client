@@ -47,7 +47,8 @@ const RERANKING_MODELS = [
 ];
 
 const EMBEDDING_MODELS = [
-  { value: "text-embedding-3-large", label: "text-embedding-3-large" },
+  { value: "gemini-embedding-001", label: "gemini-embedding-001 (Free Tier)" },
+  { value: "text-embedding-3-large", label: "text-embedding-3-large (Legacy)" },
 ];
 
 const AGENT_MODE_OPTIONS = [
@@ -485,7 +486,9 @@ export function KnowledgeBaseSidebar({
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {projectDocuments
+                  {Array.from(
+                    new Map(projectDocuments.map((doc) => [doc.id, doc])).values()
+                  )
                     .sort(
                       (a, b) =>
                         new Date(b.created_at).getTime() -
